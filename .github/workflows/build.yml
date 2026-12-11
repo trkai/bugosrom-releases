@@ -85,40 +85,18 @@ jobs:
             2>&1 | tee build-public.log
           sudo -E bash packROM.sh 2>&1 | tee -a build-public.log
 
-      # ROM 7.8 GB > giới hạn 2 GB/file của GitHub Release.
-      # Đẩy qua cloud/Telegram bằng uploadROM.sh có sẵn của repo.
-      - name: Upload ROM to cloud / Telegram
-        working-directory: src
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      # ROM 7.8 GB > 2 GB/file của GitHub Release.
+      # Workflow chỉ build + lưu artifact tạm; bạn tải về, up GoFile,
+      # rồi gửi link qua Telegram. Không tạo Release, không lộ source.
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BugOS-build-${{ github.run_number }}
+          path: src/out/*.zip
+          retention-days: 3
+          compression-level: 0
+
+      - name: Summary
         run: |
-          if [ -x uploadROM.sh ] || [ -f uploadROM.sh ]; then
-            sudo -E bash uploadROM.sh
-          else
-            echo "uploadROM.sh không có — bỏ qua upload cloud"
-          fi
-
-      - name: Publish release with download link
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="build-${GITHUB_RUN_NUMBER}"
-          LINK="$(head -n1 src/bin/ddevice/download_link.txt 2>/dev/null || true)"
-          if [ -z "$LINK" ]; then
-            LINK="$(head -n1 src/bin/ddevice/gdrive_link.txt 2>/dev/null || true)"
-          fi
-          if [ -z "$LINK" ]; then
-            LINK="Xem kênh Telegram của BugOS để lấy link tải."
-          fi
-          gh release create "$TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "BugOS build ${GITHUB_RUN_NUMBER}" \
-            --notes "Build từ source private.
-
-Download: $LINK
-
-Base ROM: ${{ inputs.rom_url }}" \
-            || gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "Build từ source private.
-
-Download: $LINK"
+          echo "Build xong. Tải artifact: BugOS-build-${{ github.run_number }}"
+          echo "Sau đó up GoFile và gửi link qua Telegram."
