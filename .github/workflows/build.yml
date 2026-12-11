@@ -61,7 +61,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
-            set -eo pipefail
+          set -eo pipefail
           sudo env \
             INPUT_URL="$INPUT_URL" \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
@@ -73,13 +73,13 @@ jobs:
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
             TELEGRAM_CHANNEL_ID="$TELEGRAM_CHANNEL_ID" \
             bash uploadROM.sh 2>&1 | tee -a build-public.log
-            ZIP=$(find out -maxdepth 1 -name '*.zip' -print -quit)
-            if [ -z "$ZIP" ]; then
-              echo "LỖI: uploadROM.sh không tạo zip trong out/"
-              ls -la out || true
-              exit 1
-            fi
-            echo "ZIP=$ZIP"
+          ZIP=$(find out -maxdepth 1 -name '*.zip' -print -quit)
+          if [ -z "$ZIP" ]; then
+            echo "LỖI: uploadROM.sh không tạo zip trong out/"
+            ls -la out || true
+            exit 1
+          fi
+          echo "ZIP=$ZIP"
 
       # ROM 7.8 GB > 2 GB/file của GitHub Release.
       # Workflow chỉ build + lưu artifact tạm; bạn tải về, up GoFile,
