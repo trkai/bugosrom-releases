@@ -9,6 +9,7 @@ on:
         description: "URL ROM gốc (base ROM)"
         required: true
         type: string
+
 permissions:
   contents: read
 
@@ -20,28 +21,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    env:
+      WORKER_URL: https://bugos-activation.tranquangkhai23102006.workers.dev
 
     steps:
+      - name: Free runner space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /usr/share/swift /opt/microsoft /usr/local/.ghcup \
+                      /usr/lib/mono /opt/az
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          df -h /
+
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
         with:
-          swap-size-mb: 2048
-          root-reserve-mb: 12288
+          swap-size-mb: 1024
+          root-reserve-mb: 6144
           remove-dotnet: 'true'
           remove-android: 'true'
           remove-haskell: 'true'
           remove-codeql: 'true'
           remove-docker-images: 'true'
-
-      - name: Cleanup root disk
-        run: |
-          sudo apt-get clean || true
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
-          sudo docker system prune --all --force 2>/dev/null || true
-          echo "Root filesystem:"
-          df -h /
-          echo "Build workspace:"
-          df -h "$GITHUB_WORKSPACE"
 
       - name: Checkout private source
         uses: actions/checkout@v5
@@ -51,6 +53,17 @@ jobs:
           path: src
           fetch-depth: 1
 
+      - name: Show disk space
+        run: |
+          df -h
+          df -h "$GITHUB_WORKSPACE"
+          lsblk -o NAME,SIZE,TYPE,MOUNTPOINT
+
+      - name: Set up Time
+        run: |
+          echo "Setting Vietnam timezone"
+          sudo timedatectl set-timezone Asia/Ho_Chi_Minh
+
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
@@ -58,13 +71,9 @@ jobs:
           java-version: '17'
 
       - name: Install build dependencies
+        working-directory: src
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            aria2 jq rclone sshpass wget python3 python-is-python3 \
-            lz4 xz-utils zlib1g-dev gcc g++ libc6 libstdc++6 \
-            libgtk-3-dev aapt busybox zip unzip p7zip-full zipalign \
-            zstd bc android-sdk-libsparse-utils xmlstarlet erofs-utils
+          sudo bash setup.sh
 
       - name: Notify build start
         env:
@@ -79,6 +88,7 @@ jobs:
                 --data-binary @- || true
 
       - name: Build ROM
+        timeout-minutes: 90
         working-directory: src
         env:
           INPUT_URL: ${{ inputs.rom_url }}
@@ -94,7 +104,22 @@ jobs:
             TELEGRAM_CHANNEL_ID="$TELEGRAM_CHANNEL_ID" \
             IMAGE_MASTER_KEY="$IMAGE_MASTER_KEY" \
             bash build.sh "$INPUT_URL" 2>&1 | tee build-public.log
+
+      - name: Pack ROM
+        timeout-minutes: 40
+        working-directory: src
+        run: |
           sudo bash packROM.sh 2>&1 | tee -a build-public.log
+
+      - name: Upload ROM
+        timeout-minutes: 30
+        working-directory: src
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          IMAGE_MASTER_KEY: ${{ secrets.IMAGE_MASTER_KEY }}
+        run: |
+          set -eo pipefail
           sudo env \
             GITHUB_REF="$GITHUB_REF" \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
@@ -120,9 +145,66 @@ jobs:
           rm -f ./*-ota_full-*.zip ./*miui_*.zip ./*xiaomi.eu_*.zip 2>/dev/null || true
           echo "Sau dọn:  $(df -h / | tail -1)"
 
+      - name: Upload ROM to Google Drive
+        id: drive
+        if: success()
+        continue-on-error: true
+        working-directory: src
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+          GDRIVE_DIR: ${{ secrets.GDRIVE_DIR }}
+        run: |
+          if [ -z "$RCLONE_CONF" ]; then
+            echo "Chưa cấu hình RCLONE_CONF -> bỏ qua Google Drive"
+            exit 1
+          fi
+
+          ROM_ZIP_PATH="out/$(cat bin/ddevice/output_zip.txt)"
+          if [ ! -f "$ROM_ZIP_PATH" ]; then
+            echo "Không thấy file ROM: $ROM_ZIP_PATH"
+            exit 1
+          fi
+
+          DEST="${GDRIVE_DIR:-gdrive:BugOS}"
+
+          if ! command -v rclone >/dev/null 2>&1; then
+            echo "rclone không có trong PATH -> tự cài lại"
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq rclone || {
+              echo "Không cài được rclone -> nhường cho GoFile"
+              exit 1
+            }
+          fi
+          rclone version | head -n 1
+
+          mkdir -p "$HOME/.config/rclone"
+          printf '%s\n' "$RCLONE_CONF" > "$HOME/.config/rclone/rclone.conf"
+
+          echo "Upload lên Google Drive: $DEST"
+          rclone copy "$ROM_ZIP_PATH" "$DEST" \
+            --drive-chunk-size 128M \
+            --drive-upload-cutoff 128M \
+            --transfers 1 \
+            --checkers 1 \
+            --tpslimit 2 \
+            --tpslimit-burst 2 \
+            --retries 2 \
+            --low-level-retries 20 \
+            --retries-sleep 15s \
+            --stats 30s --stats-one-line
+
+          LINK=$(rclone link "$DEST/$(basename "$ROM_ZIP_PATH")" 2>/dev/null || true)
+          if [ -z "$LINK" ]; then
+            echo "Upload xong nhưng không tạo được link chia sẻ"
+            exit 1
+          fi
+
+          echo "Download link (Drive): $LINK"
+          echo "DOWNLOAD_LINK=$LINK" >> "$GITHUB_ENV"
+
       - name: Upload ROM to GoFile
         id: gofile
-        if: success()
+        if: success() && steps.drive.outcome != 'success'
         working-directory: src
         timeout-minutes: 130
         env:
@@ -224,3 +306,9 @@ jobs:
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" \
                 --data-binary @- || true
+
+      - name: Cleanup
+        if: always()
+        working-directory: src
+        run: |
+          sudo rm -rf out build
