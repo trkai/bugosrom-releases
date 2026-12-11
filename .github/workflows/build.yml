@@ -63,6 +63,7 @@ jobs:
         run: |
           sudo -E bash build.sh "$INPUT_URL" 2>&1 | tee build-public.log
           sudo -E bash packROM.sh 2>&1 | tee -a build-public.log
+          sudo -E bash uploadROM.sh 2>&1 | tee -a build-public.log
 
       # ROM 7.8 GB > 2 GB/file của GitHub Release.
       # Workflow chỉ build + lưu artifact tạm; bạn tải về, up GoFile,
