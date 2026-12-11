@@ -56,6 +56,18 @@ jobs:
             libgtk-3-dev aapt busybox zip unzip p7zip-full zipalign \
             zstd bc android-sdk-libsparse-utils xmlstarlet erofs-utils
 
+      - name: Notify build start
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          jq -n --arg rom "${{ inputs.rom_url }}" --arg run "$RUN_URL" \
+            '{event:"start", rom_url:$rom, run_url:$run}' \
+            | curl -sS -X POST "$WORKER_URL/notify" \
+                -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
+                -H "content-type: application/json" \
+                --data-binary @- || true
+
       - name: Build ROM
         working-directory: src
         env:
@@ -175,29 +187,30 @@ jobs:
           echo "Upload thành công! Link tải: $LINK"
           echo "DOWNLOAD_LINK=$LINK" >> "$GITHUB_ENV"
 
-      - name: Send download link to Telegram
+      - name: Notify build success
         if: success()
-        continue-on-error: true
-        working-directory: src
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           DOWNLOAD_LINK: ${{ env.DOWNLOAD_LINK }}
         run: |
-          pip install -q requests
-          BUILDER_ID="${{ secrets.TELEGRAM_OWNER_ID }}"
-          [ -z "$BUILDER_ID" ] && BUILDER_ID="${{ secrets.TELEGRAM_CHANNEL_ID }}"
-          python notify.py success "trkai/bugosrom-releases" "${{ inputs.rom_url }}" "xiaomi" "GitHub Actions" "$BUILDER_ID"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          jq -n --arg rom "${{ inputs.rom_url }}" --arg link "$DOWNLOAD_LINK" --arg run "$RUN_URL" \
+            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run}' \
+            | curl -sS -X POST "$WORKER_URL/notify" \
+                -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
+                -H "content-type: application/json" \
+                --data-binary @- || true
 
-      - name: Send failure notification
+      - name: Notify build failure
         if: failure()
-        continue-on-error: true
-        working-directory: src
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
-          pip install -q requests
-          BUILDER_ID="${{ secrets.TELEGRAM_OWNER_ID }}"
-          [ -z "$BUILDER_ID" ] && BUILDER_ID="${{ secrets.TELEGRAM_CHANNEL_ID }}"
-          python notify.py fail "trkai/bugosrom-releases" "${{ inputs.rom_url }}" "xiaomi" "GitHub Actions" "$BUILDER_ID"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          LOG="$(tail -n 300 src/build-public.log 2>/dev/null || true)"
+          jq -n --arg rom "${{ inputs.rom_url }}" --arg run "$RUN_URL" --arg log "$LOG" \
+            '{event:"failure", rom_url:$rom, run_url:$run, log:$log}' \
+            | curl -sS -X POST "$WORKER_URL/notify" \
+                -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
+                -H "content-type: application/json" \
+                --data-binary @- || true
