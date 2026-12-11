@@ -9,18 +9,8 @@ on:
         description: "URL ROM gốc (base ROM)"
         required: true
         type: string
-      builder_name:
-        description: "Tên người build"
-        required: false
-        default: "GitHub Actions"
-        type: string
-      builder_id:
-        description: "ID người build"
-        required: false
-        default: "public-build"
-        type: string
       clean:
-        description: "Xoá build/ out/ trước khi build"
+        description: "Clean build: xoá build/out trước khi build (chậm hơn)"
         required: false
         default: false
         type: boolean
@@ -80,9 +70,7 @@ jobs:
           if [ "${{ inputs.clean }}" = "true" ]; then
             sudo rm -rf build out
           fi
-          sudo -E bash build.sh "$INPUT_URL" "trkai/bugosrom" "xiaomi" \
-            "${{ inputs.builder_name }}" "${{ inputs.builder_id }}" \
-            2>&1 | tee build-public.log
+          sudo -E bash build.sh "$INPUT_URL" 2>&1 | tee build-public.log
           sudo -E bash packROM.sh 2>&1 | tee -a build-public.log
 
       # ROM 7.8 GB > 2 GB/file của GitHub Release.
