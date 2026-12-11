@@ -69,12 +69,14 @@ jobs:
             INPUT_URL="$INPUT_URL" \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
             TELEGRAM_CHANNEL_ID="$TELEGRAM_CHANNEL_ID" \
+            IMAGE_MASTER_KEY="$IMAGE_MASTER_KEY" \
             bash build.sh "$INPUT_URL" 2>&1 | tee build-public.log
           sudo bash packROM.sh 2>&1 | tee -a build-public.log
           sudo env \
             GITHUB_REF="$GITHUB_REF" \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
             TELEGRAM_CHANNEL_ID="$TELEGRAM_CHANNEL_ID" \
+            IMAGE_MASTER_KEY="$IMAGE_MASTER_KEY" \
             bash uploadROM.sh 2>&1 | tee -a build-public.log
           ZIP=$(find out -maxdepth 1 -name '*.zip' -print -quit)
           if [ -z "$ZIP" ]; then
