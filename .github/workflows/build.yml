@@ -145,66 +145,9 @@ jobs:
           rm -f ./*-ota_full-*.zip ./*miui_*.zip ./*xiaomi.eu_*.zip 2>/dev/null || true
           echo "Sau dọn:  $(df -h / | tail -1)"
 
-      - name: Upload ROM to Google Drive
-        id: drive
-        if: success()
-        continue-on-error: true
-        working-directory: src
-        env:
-          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
-          GDRIVE_DIR: ${{ secrets.GDRIVE_DIR }}
-        run: |
-          if [ -z "$RCLONE_CONF" ]; then
-            echo "Chưa cấu hình RCLONE_CONF -> bỏ qua Google Drive"
-            exit 1
-          fi
-
-          ROM_ZIP_PATH="out/$(cat bin/ddevice/output_zip.txt)"
-          if [ ! -f "$ROM_ZIP_PATH" ]; then
-            echo "Không thấy file ROM: $ROM_ZIP_PATH"
-            exit 1
-          fi
-
-          DEST="${GDRIVE_DIR:-gdrive:BugOS}"
-
-          if ! command -v rclone >/dev/null 2>&1; then
-            echo "rclone không có trong PATH -> tự cài lại"
-            sudo apt-get update -qq || true
-            sudo apt-get install -y -qq rclone || {
-              echo "Không cài được rclone -> nhường cho GoFile"
-              exit 1
-            }
-          fi
-          rclone version | head -n 1
-
-          mkdir -p "$HOME/.config/rclone"
-          printf '%s\n' "$RCLONE_CONF" > "$HOME/.config/rclone/rclone.conf"
-
-          echo "Upload lên Google Drive: $DEST"
-          rclone copy "$ROM_ZIP_PATH" "$DEST" \
-            --drive-chunk-size 128M \
-            --drive-upload-cutoff 128M \
-            --transfers 1 \
-            --checkers 1 \
-            --tpslimit 2 \
-            --tpslimit-burst 2 \
-            --retries 2 \
-            --low-level-retries 20 \
-            --retries-sleep 15s \
-            --stats 30s --stats-one-line
-
-          LINK=$(rclone link "$DEST/$(basename "$ROM_ZIP_PATH")" 2>/dev/null || true)
-          if [ -z "$LINK" ]; then
-            echo "Upload xong nhưng không tạo được link chia sẻ"
-            exit 1
-          fi
-
-          echo "Download link (Drive): $LINK"
-          echo "DOWNLOAD_LINK=$LINK" >> "$GITHUB_ENV"
-
       - name: Upload ROM to GoFile
         id: gofile
-        if: success() && steps.drive.outcome != 'success'
+        if: success()
         working-directory: src
         timeout-minutes: 130
         env:
