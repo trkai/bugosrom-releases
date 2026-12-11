@@ -87,18 +87,117 @@ jobs:
           fi
           echo "ZIP=$ZIP"
 
-      # ROM 7.8 GB > 2 GB/file của GitHub Release.
-      # Workflow chỉ build + lưu artifact tạm; bạn tải về, up GoFile,
-      # rồi gửi link qua Telegram. Không tạo Release, không lộ source.
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: BugOS-build-${{ github.run_number }}
-          path: src/out/*.zip
-          retention-days: 3
-          compression-level: 0
-
-      - name: Summary
+      - name: Free build disk before upload
+        if: success()
+        working-directory: src
         run: |
-          echo "Build xong. Tải artifact: BugOS-build-${{ github.run_number }}"
-          echo "Sau đó up GoFile và gửi link qua Telegram."
+          echo "Trước dọn: $(df -h / | tail -1)"
+          sudo rm -rf build
+          sudo find out -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + 2>/dev/null || true
+          sudo rm -rf backup .sukisu_cache *_decompile 2>/dev/null || true
+          rm -f ./*-ota_full-*.zip ./*miui_*.zip ./*xiaomi.eu_*.zip 2>/dev/null || true
+          echo "Sau dọn:  $(df -h / | tail -1)"
+
+      - name: Upload ROM to GoFile
+        id: gofile
+        if: success()
+        working-directory: src
+        timeout-minutes: 130
+        env:
+          GOFILE_TOKEN: ${{ secrets.GOFILE_TOKEN }}
+        run: |
+          set +e
+          ROM_ZIP_PATH="out/$(cat bin/ddevice/output_zip.txt)"
+          if [ ! -f "$ROM_ZIP_PATH" ]; then
+            echo "Không thấy file ROM: $ROM_ZIP_PATH"
+            exit 1
+          fi
+
+          df -h /
+          free -h
+          SZ=$(stat -c%s "$ROM_ZIP_PATH")
+          echo "Kích thước cần upload: $((SZ / 1024 / 1024)) MiB"
+
+          SERVERS=$(curl -fsS --max-time 60 https://api.gofile.io/servers | jq -r '.data.servers[].name' 2>/dev/null)
+          if [ -z "$SERVERS" ]; then
+            echo "Không lấy được GoFile server"
+            exit 1
+          fi
+          echo "GoFile server khả dụng: $(printf '%s' "$SERVERS" | tr '\n' ' ')"
+
+          MODE=token
+          [ -z "$GOFILE_TOKEN" ] && MODE=anon
+
+          LINK=""
+          STALLED=0
+          for i in 1 2 3; do
+            SERVER=$(printf '%s\n' "$SERVERS" | sed -n "${i}p")
+            [ -z "$SERVER" ] && SERVER=$(printf '%s\n' "$SERVERS" | head -n 1)
+
+            AUTH=()
+            [ "$MODE" = "token" ] && AUTH=(-F "token=${GOFILE_TOKEN}")
+
+            BODY=$(mktemp)
+            STATS=$(curl -sS --connect-timeout 30 --max-time 2400 \
+                      --speed-limit 8192 --speed-time 300 \
+                      -o "$BODY" \
+                      -w 'http=%{http_code} up=%{size_upload} speed=%{speed_upload} time=%{time_total}' \
+                      "${AUTH[@]}" \
+                      -F "file=@${ROM_ZIP_PATH}" "https://${SERVER}.gofile.io/contents/uploadfile")
+            RC=$?
+
+            STATUS=$(jq -r '.status // empty' "$BODY" 2>/dev/null)
+            LINK=$(jq -r '.data.downloadPage // empty' "$BODY" 2>/dev/null)
+            echo "Lần $i (server=$SERVER, mode=$MODE): rc=$RC ${STATS:-<không có số đo>} status=${STATUS:-none}"
+
+            if [ -n "$LINK" ]; then rm -f "$BODY"; break; fi
+
+            case "$STATS" in
+              *"up=0 "*) STALLED=$((STALLED + 1)) ;;
+            esac
+
+            if [ "$STATUS" = "error-token" ] && [ "$MODE" = "token" ]; then
+              echo "GOFILE_TOKEN bị từ chối -> chuyển sang upload ẩn danh"
+              MODE=anon
+              rm -f "$BODY"
+              continue
+            fi
+            [ -s "$BODY" ] && echo "  response: $(head -c 300 "$BODY")"
+            rm -f "$BODY"
+            sleep 10
+          done
+
+          if [ -z "$LINK" ]; then
+            echo "Upload GoFile thất bại"
+            exit 1
+          fi
+
+          echo "Upload thành công! Link tải: $LINK"
+          echo "DOWNLOAD_LINK=$LINK" >> "$GITHUB_ENV"
+
+      - name: Send download link to Telegram
+        if: success()
+        continue-on-error: true
+        working-directory: src
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          DOWNLOAD_LINK: ${{ env.DOWNLOAD_LINK }}
+        run: |
+          pip install -q requests
+          BUILDER_ID="${{ secrets.TELEGRAM_OWNER_ID }}"
+          [ -z "$BUILDER_ID" ] && BUILDER_ID="${{ secrets.TELEGRAM_CHANNEL_ID }}"
+          python notify.py success "trkai/bugosrom-releases" "${{ inputs.rom_url }}" "xiaomi" "GitHub Actions" "$BUILDER_ID"
+
+      - name: Send failure notification
+        if: failure()
+        continue-on-error: true
+        working-directory: src
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          pip install -q requests
+          BUILDER_ID="${{ secrets.TELEGRAM_OWNER_ID }}"
+          [ -z "$BUILDER_ID" ] && BUILDER_ID="${{ secrets.TELEGRAM_CHANNEL_ID }}"
+          python notify.py fail "trkai/bugosrom-releases" "${{ inputs.rom_url }}" "xiaomi" "GitHub Actions" "$BUILDER_ID"
