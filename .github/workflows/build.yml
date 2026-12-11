@@ -1,0 +1,124 @@
+name: Build BugOS
+
+# Chỉ chạy khi maintainer bấm Run workflow.
+# Không dùng pull_request / pull_request_target: tránh fork chèn code đọc secret.
+on:
+  workflow_dispatch:
+    inputs:
+      rom_url:
+        description: "URL ROM gốc (base ROM)"
+        required: true
+        type: string
+      builder_name:
+        description: "Tên người build"
+        required: false
+        default: "GitHub Actions"
+        type: string
+      builder_id:
+        description: "ID người build"
+        required: false
+        default: "public-build"
+        type: string
+      clean:
+        description: "Xoá build/ out/ trước khi build"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bugos-public-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@master
+        with:
+          swap-size-mb: 2048
+          root-reserve-mb: 1024
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+
+      - name: Checkout private source
+        uses: actions/checkout@v4
+        with:
+          repository: trkai/bugosrom
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: src
+          fetch-depth: 1
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            aria2 jq rclone sshpass wget python3 python-is-python3 \
+            lz4 xz-utils zlib1g-dev gcc g++ libc6 libstdc++6 \
+            libgtk-3-dev aapt busybox zip unzip p7zip-full zipalign \
+            zstd bc android-sdk-libsparse-utils xmlstarlet erofs-utils
+
+      - name: Build ROM
+        working-directory: src
+        env:
+          INPUT_URL: ${{ inputs.rom_url }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          if [ "${{ inputs.clean }}" = "true" ]; then
+            sudo rm -rf build out
+          fi
+          sudo -E bash build.sh "$INPUT_URL" "trkai/bugosrom" "xiaomi" \
+            "${{ inputs.builder_name }}" "${{ inputs.builder_id }}" \
+            2>&1 | tee build-public.log
+          sudo -E bash packROM.sh 2>&1 | tee -a build-public.log
+
+      # ROM 7.8 GB > giới hạn 2 GB/file của GitHub Release.
+      # Đẩy qua cloud/Telegram bằng uploadROM.sh có sẵn của repo.
+      - name: Upload ROM to cloud / Telegram
+        working-directory: src
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          if [ -x uploadROM.sh ] || [ -f uploadROM.sh ]; then
+            sudo -E bash uploadROM.sh
+          else
+            echo "uploadROM.sh không có — bỏ qua upload cloud"
+          fi
+
+      - name: Publish release with download link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          LINK="$(head -n1 src/bin/ddevice/download_link.txt 2>/dev/null || true)"
+          if [ -z "$LINK" ]; then
+            LINK="$(head -n1 src/bin/ddevice/gdrive_link.txt 2>/dev/null || true)"
+          fi
+          if [ -z "$LINK" ]; then
+            LINK="Xem kênh Telegram của BugOS để lấy link tải."
+          fi
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BugOS build ${GITHUB_RUN_NUMBER}" \
+            --notes "Build từ source private.
+
+Download: $LINK
+
+Base ROM: ${{ inputs.rom_url }}" \
+            || gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "Build từ source private.
+
+Download: $LINK"

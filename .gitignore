@@ -1,0 +1,8 @@
+# Repo này chỉ chứa README + workflow.
+# Không commit source, ROM, build output hay secret.
+*
+!.gitignore
+!README.md
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
