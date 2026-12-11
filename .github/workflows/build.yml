@@ -9,12 +9,6 @@ on:
         description: "URL ROM gốc (base ROM)"
         required: true
         type: string
-      clean:
-        description: "Clean build: xoá build/out trước khi build (chậm hơn)"
-        required: false
-        default: false
-        type: boolean
-
 permissions:
   contents: read
 
@@ -67,9 +61,6 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
-          if [ "${{ inputs.clean }}" = "true" ]; then
-            sudo rm -rf build out
-          fi
           sudo -E bash build.sh "$INPUT_URL" 2>&1 | tee build-public.log
           sudo -E bash packROM.sh 2>&1 | tee -a build-public.log
 
