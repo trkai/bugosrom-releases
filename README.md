@@ -5,9 +5,9 @@ repo này chỉ chứa workflow build và link tải.
 
 ## Tải ROM
 
-👉 [Bản mới nhất](../../releases/latest)
+👉 Link tải được gửi qua **kênh Telegram của BugOS**.
 
-Link tải thường nằm trong ghi chú Release hoặc kênh Telegram của BugOS.
+Repo này không host file ROM; ROM được build tự động rồi up lên GoFile.
 
 ## Thiết bị hỗ trợ
 
@@ -29,5 +29,6 @@ Link tải thường nằm trong ghi chú Release hoặc kênh Telegram của Bu
 ## Build
 
 Maintainer bấm **Actions → Build BugOS → Run workflow**.
-Workflow checkout source private bằng `SOURCE_REPO_TOKEN`, build, rồi đẩy ROM
-qua cloud/Telegram. Không có source nào trong repo này.
+Workflow checkout source private bằng `SOURCE_REPO_TOKEN`, build, lưu artifact tạm.
+Maintainer tải artifact, up GoFile, rồi gửi link qua Telegram. Không có source
+nào trong repo này.
