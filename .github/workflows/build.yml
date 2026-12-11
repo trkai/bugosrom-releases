@@ -34,7 +34,7 @@ jobs:
           remove-docker-images: 'true'
 
       - name: Checkout private source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: trkai/bugosrom
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
