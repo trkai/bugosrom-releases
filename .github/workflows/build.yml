@@ -1,4 +1,5 @@
 name: Build BugOS
+run-name: Build BugOS ${{ inputs.job_id }}
 
 # Chỉ chạy khi maintainer bấm Run workflow.
 # Không dùng pull_request / pull_request_target: tránh fork chèn code đọc secret.
@@ -8,6 +9,10 @@ on:
       rom_url:
         description: "URL ROM gốc (base ROM)"
         required: true
+        type: string
+      job_id:
+        description: "Internal build job id"
+        required: false
         type: string
 
 permissions:
