@@ -25,11 +25,13 @@ jobs:
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
         with:
-          swap-size-mb: 2048
-          root-reserve-mb: 1024
+          swap-size-mb: 4096
+          root-reserve-mb: 6144
           remove-dotnet: 'true'
           remove-android: 'true'
           remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
 
       - name: Checkout private source
         uses: actions/checkout@v4
@@ -62,6 +64,7 @@ jobs:
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
           set -eo pipefail
+          df -h
           sudo env \
             INPUT_URL="$INPUT_URL" \
             TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
