@@ -221,16 +221,19 @@ jobs:
 
           echo "Upload thành công! Link tải: $LINK"
           echo "DOWNLOAD_LINK=$LINK" >> "$GITHUB_ENV"
+          echo "DOWNLOAD_SIZE=$SZ" >> "$GITHUB_ENV"
 
       - name: Notify build success
         if: success()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           DOWNLOAD_LINK: ${{ env.DOWNLOAD_LINK }}
+          DOWNLOAD_SIZE: ${{ env.DOWNLOAD_SIZE }}
         run: |
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          jq -n --arg rom "${{ inputs.rom_url }}" --arg link "$DOWNLOAD_LINK" --arg run "$RUN_URL" \
-            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run}' \
+          SIZE="${DOWNLOAD_SIZE:-0}"
+          jq -n --arg rom "${{ inputs.rom_url }}" --arg link "$DOWNLOAD_LINK" --arg run "$RUN_URL" --argjson size "$SIZE" \
+            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size}' \
             | curl -sS -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" \
