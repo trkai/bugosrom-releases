@@ -60,9 +60,10 @@ jobs:
         working-directory: src
         env:
           INPUT_URL: ${{ inputs.rom_url }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-        run: |
+            TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+            TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+            IMAGE_MASTER_KEY: ${{ secrets.IMAGE_MASTER_KEY }}
+          run: |
           set -eo pipefail
           df -h
           sudo env \
