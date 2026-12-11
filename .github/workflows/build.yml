@@ -232,8 +232,10 @@ jobs:
         run: |
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           SIZE="${DOWNLOAD_SIZE:-0}"
-          jq -n --arg rom "${{ inputs.rom_url }}" --arg link "$DOWNLOAD_LINK" --arg run "$RUN_URL" --argjson size "$SIZE" \
-            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size}' \
+          DEVICE_NAME="$(cat src/bin/ddevice/device_name.txt 2>/dev/null || true)"
+          CODENAME="$(cat src/bin/ddevice/device_f.txt 2>/dev/null || true)"
+          jq -n --arg rom "${{ inputs.rom_url }}" --arg link "$DOWNLOAD_LINK" --arg run "$RUN_URL" --argjson size "$SIZE" --arg device "$DEVICE_NAME" --arg code "$CODENAME" \
+            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size, device_name:$device, codename:$code}' \
             | curl -sS -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" \
