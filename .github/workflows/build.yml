@@ -159,6 +159,19 @@ jobs:
           python3 bin/ota/ci.py build
           python3 bin/ota/ci.py release
 
+      - name: Send full build log privately
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BUILD_JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -f src/bin/ota/ci.py ]; then
+            cd src
+            python3 bin/ota/ci.py log
+          fi
+
       - name: Upload both ROMs to GoFile
         timeout-minutes: 130
         working-directory: src

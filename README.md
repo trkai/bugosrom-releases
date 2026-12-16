@@ -15,7 +15,13 @@ artifact uploads or Google Drive intermediate uploads.
 Only the two ROM ZIPs are uploaded. Source, signing files
 and the detailed build log are not uploaded. The detailed build log is kept in
 the temporary runner directory, excluded from public build output and removed
-during cleanup. Public build output reports fixed stage names, elapsed time and
+during cleanup. Before cleanup, `Send full build log privately` runs even after
+build failure and sends the complete captured build output as
+`bugos-build-<run_id>.log.gz` to the configured Telegram owner through the Worker.
+Known credentials are redacted first; the file is not truncated to a tail and
+is never uploaded to public artifacts or GoFile. Log-delivery failure does not
+change the build result. A terminated runner cannot deliver its temporary files.
+Public build output reports fixed stage names, elapsed time and
 workspace free space every 15 seconds. Raw source/patch diagnostics are never
 forwarded as progress labels. Failures report the exit code only.
 
