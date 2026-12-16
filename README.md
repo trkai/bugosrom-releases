@@ -45,5 +45,6 @@ than 25 GiB free.
 
 The existing Worker start/success/failure events are retained. Success keeps
 `download_url` for Hybrid and adds `hybrid_download_url`, `ota_download_url`, and
-`build_sequence`. Rendering the extra OTA field in notifications depends on the
-Worker. Both links are also available in the successful GoFile upload steps.
+`build_sequence`. `device_name` comes from the Hybrid ZIP's `META-INF/Data/DeviceName`,
+resolved by the private source's `getname.sh` from ROM marketname / regional device
+aliases. The Worker renders separate Hybrid and OTA download buttons.
