@@ -1,0 +1,39 @@
+# BugOS build runner
+
+This repository contains public build orchestration only. The ROM source stays
+in private `trkai/bugosrom`, checked out into `src` on a temporary runner without
+persisting checkout credentials. Run **Build BugOS** with `rom_url`; the existing
+optional `job_id` input is preserved.
+
+Current target: annibale Android 17 China full stock OTA ZIP, Virtual A/B, EROFS.
+The workflow downloads the base once and calls `build-ota.sh … full`, producing
+Hybrid and OTA ZIPs with the same release/sequence. Both checksums are verified
+before both ZIPs are uploaded to GoFile. Separate GitHub Actions ROM artifacts
+are also attempted (7 days); artifact quota errors do not stop GoFile uploads.
+
+Only the ZIPs and checksum files are artifact candidates. Source, signing files
+and the detailed build log are not uploaded. The detailed build log is kept in
+the temporary runner directory, excluded from public build output and removed
+during cleanup. Failures report a generic message.
+
+## Repository Secrets
+
+Configure these in **this repository**, not the private source repository:
+
+| Name | Value |
+| --- | --- |
+| `SOURCE_REPO_TOKEN` | Existing token with read access to contents of `trkai/bugosrom` |
+| `BUGOS_OTA_PRIVATE_KEY` | Existing OTA signing private key, PEM |
+| `BUGOS_OTA_CERTIFICATE` | Matching OTA certificate, PEM |
+| `BUGOS_APK_KEYSTORE_BASE64` | Existing APK signing `.p12`, encoded as base64 |
+| `BUGOS_APK_KEYSTORE_PASSWORD` | Password of that APK keystore |
+| `GOFILE_TOKEN` | Existing optional GoFile token |
+| `TELEGRAM_BOT_TOKEN` | Existing authorization token for the notification Worker |
+
+Reuse release signing keys across builds. No new keys are generated in CI.
+Variable `BUGOS_OTA_CHANNEL` can be `trial` or `stable` (default `trial`).
+
+The existing Worker start/success/failure events are retained. Success keeps
+`download_url` for Hybrid and adds `hybrid_download_url`, `ota_download_url`, and
+`build_sequence`. Rendering the extra OTA field in notifications depends on the
+Worker. Both links are also available in the successful GoFile upload steps.
