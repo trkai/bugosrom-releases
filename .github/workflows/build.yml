@@ -159,30 +159,6 @@ jobs:
           python3 bin/ota/ci.py build
           python3 bin/ota/ci.py release
 
-      - name: Save Hybrid artifact
-        uses: actions/upload-artifact@v7
-        continue-on-error: true
-        with:
-          name: BugOS-Hybrid-${{ env.ROM_SEQUENCE }}
-          path: |
-            ${{ env.ROM_HYBRID_PATH }}
-            ${{ env.ROM_HYBRID_PATH }}.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-      - name: Save OTA artifact
-        uses: actions/upload-artifact@v7
-        continue-on-error: true
-        with:
-          name: BugOS-OTA-${{ env.ROM_SEQUENCE }}
-          path: |
-            ${{ env.ROM_OTA_PATH }}
-            ${{ env.ROM_OTA_PATH }}.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
       - name: Upload both ROMs to GoFile
         timeout-minutes: 130
         working-directory: src

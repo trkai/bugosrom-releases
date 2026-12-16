@@ -9,10 +9,10 @@ Targets: Android 17 China full stock OTA ZIPs, Virtual A/B, EROFS.
 Codename, partition groups and capacities are read from the stock ROM.
 The workflow downloads the base once and calls `build-ota.sh … full`, producing
 Hybrid and OTA ZIPs with the same release/sequence. Both checksums are verified
-before both ZIPs are uploaded to GoFile. Separate GitHub Actions ROM artifacts
-are also attempted (7 days); artifact quota errors do not stop GoFile uploads.
+before both ZIPs are uploaded directly to GoFile. There are no GitHub Actions
+artifact uploads or Google Drive intermediate uploads.
 
-Only the ZIPs and checksum files are artifact candidates. Source, signing files
+Only the two ROM ZIPs are uploaded. Source, signing files
 and the detailed build log are not uploaded. The detailed build log is kept in
 the temporary runner directory, excluded from public build output and removed
 during cleanup. Public build output reports fixed stage names, elapsed time and
