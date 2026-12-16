@@ -15,7 +15,9 @@ are also attempted (7 days); artifact quota errors do not stop GoFile uploads.
 Only the ZIPs and checksum files are artifact candidates. Source, signing files
 and the detailed build log are not uploaded. The detailed build log is kept in
 the temporary runner directory, excluded from public build output and removed
-during cleanup. Failures report a generic message.
+during cleanup. Public build output reports fixed stage names, elapsed time and
+workspace free space every 15 seconds. Raw source/patch diagnostics are never
+forwarded as progress labels. Failures report the exit code only.
 
 ## Repository Secrets
 

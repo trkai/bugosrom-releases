@@ -156,13 +156,7 @@ jobs:
           sequence=$(TZ=Asia/Ho_Chi_Minh date +%Y%m%d%H%M%S)
           echo "BUGOS_OTA_SEQUENCE=$sequence" >> "$GITHUB_ENV"
           export BUGOS_OTA_SEQUENCE="$sequence"
-          # Keep patch context and private source diagnostics out of public logs.
-          if bash build-ota.sh "$BUGOS_SOURCE_ZIP" full > "$BUGOS_PRIVATE_BUILD_LOG" 2>&1; then
-            echo "Hybrid and OTA build completed"
-          else
-            echo "Build failed. Private source diagnostics were not published."
-            exit 1
-          fi
+          python3 bin/ota/ci.py build
           python3 bin/ota/ci.py release
 
       - name: Save Hybrid artifact
