@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       rom_url:
-        description: Stock annibale Android 17 China full OTA ZIP URL
+        description: Stock device Android 17 China full OTA ZIP URL
         required: true
         type: string
       job_id:
@@ -201,9 +201,9 @@ jobs:
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           SIZE=$(stat -c%s "$ROM_HYBRID_PATH")
           jq -n --arg rom "$INPUT_URL" --arg link "$DOWNLOAD_LINK_HYBRID" --arg run "$RUN_URL" \
-            --arg ota "$DOWNLOAD_LINK_OTA" --arg build "$ROM_SEQUENCE" --argjson size "$SIZE" \
+            --arg device "$ROM_DEVICE" --arg ota "$DOWNLOAD_LINK_OTA" --arg build "$ROM_SEQUENCE" --argjson size "$SIZE" \
             '{event:"success", rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size,
-              codename:"annibale", build_sequence:$build, hybrid_download_url:$link, ota_download_url:$ota}' \
+              codename:$device, build_sequence:$build, hybrid_download_url:$link, ota_download_url:$ota}' \
             | curl -fsS -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" --data-binary @-

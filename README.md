@@ -5,7 +5,8 @@ in private `trkai/bugosrom`, checked out into `src` on a temporary runner withou
 persisting checkout credentials. Run **Build BugOS** with `rom_url`; the existing
 optional `job_id` input is preserved.
 
-Current target: annibale Android 17 China full stock OTA ZIP, Virtual A/B, EROFS.
+Targets: Android 17 China full stock OTA ZIPs, Virtual A/B, EROFS.
+Codename, partition groups and capacities are read from the stock ROM.
 The workflow downloads the base once and calls `build-ota.sh … full`, producing
 Hybrid and OTA ZIPs with the same release/sequence. Both checksums are verified
 before both ZIPs are uploaded to GoFile. Separate GitHub Actions ROM artifacts
