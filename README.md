@@ -34,6 +34,13 @@ Configure these in **this repository**, not the private source repository:
 Reuse release signing keys across builds. No new keys are generated in CI.
 Variable `BUGOS_OTA_CHANNEL` can be `trial` or `stable` (default `trial`).
 
+Large downloads, SDK, OTA tools, intermediate builds and release ZIPs live in
+`.bugos-ci/` on the expanded workspace volume. They must not use `RUNNER_TEMP`,
+which remains on the small root filesystem needed by runner logs. Root reserves
+12 GiB for installed system dependencies and Actions services. The downloader
+prints available space and stops before downloading if its filesystem has less
+than 25 GiB free.
+
 The existing Worker start/success/failure events are retained. Success keeps
 `download_url` for Hybrid and adds `hybrid_download_url`, `ota_download_url`, and
 `build_sequence`. Rendering the extra OTA field in notifications depends on the
