@@ -13,6 +13,11 @@ on:
         required: false
         type: string
 
+      target:
+        description: 'Thông tin do BugOS Admin gửi (để trống khi chạy thủ công)'
+        required: false
+        type: string
+
 permissions:
   contents: write
 
@@ -40,7 +45,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT_ID: ${{ inputs.draft_id }}
+          OTA_TARGET: ${{ inputs.target }}
           NOTES: ${{ inputs.notes }}
           BUGOS_OTA_PRIVATE_KEY: ${{ secrets.BUGOS_OTA_PRIVATE_KEY }}
           BUGOS_OTA_CERTIFICATE: ${{ secrets.BUGOS_OTA_CERTIFICATE }}
         run: /usr/bin/python3 bin/ota/online.py publish
+
+      - name: Đồng bộ trạng thái với BugOS Admin
+        if: always()
+        continue-on-error: true
+        env:
+          DRAFT_ID: ${{ inputs.draft_id }}
+          OTA_TARGET: ${{ inputs.target }}
+          RESULT: ${{ job.status }}
+          WORKER_URL: https://bugos-activation.tranquangkhai23102006.workers.dev
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          jq -n --arg id "$DRAFT_ID" --arg target "$OTA_TARGET" --arg result "$RESULT" \
+            '{event:"ota_result", draft_id:$id, result:$result, request_id:((try ($target|fromjson|.request_id)) // "")}' \
+            | curl -fsS --retry 3 --max-time 20 -X POST "$WORKER_URL/notify" \
+                -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
+                -H "content-type: application/json" --data-binary @-

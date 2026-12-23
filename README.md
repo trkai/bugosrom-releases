@@ -12,8 +12,8 @@ Hybrid and OTA ZIPs with the same release/sequence. Both checksums are verified
 before both ZIPs are uploaded directly to GoFile. There are no GitHub Actions
 artifact uploads or Google Drive intermediate uploads.
 
-GoFile receives both ZIPs. GitHub also receives the OTA payload as draft release
-assets for in-app downloads. Source, signing files
+GitHub drafts contain signed OTA metadata and the GoFile download page for the
+OTA ZIP. Both ROM files stay on GoFile. Source, signing files
 and the detailed build log are not uploaded. The detailed build log is kept in
 the temporary runner directory, excluded from public build output and removed
 during cleanup. Before cleanup, `Send full build log privately` runs even after
@@ -31,19 +31,26 @@ forwarded as progress labels. Failures report the exit code only.
 1. Chạy **Build BugOS** trên `main`. Sau khi build thành công, mở **Summary**
    và lưu mã bản nháp bên cạnh tên máy, mã build và kênh. Bản nháp chưa gửi
    thông báo. Kiểm tra ZIP trên máy thử trước khi phát hành.
-2. Mở [Phát hành OTA](https://github.com/trkai/bugosrom-releases/actions/workflows/publish-ota.yml),
-   chọn **Run workflow** trên `main`, nhập mã bản nháp và ghi chú cập nhật.
-   Kiểm tra đúng mã rồi bấm **Run workflow** để công bố cho máy cùng kênh.
+2. Trong **BugOS Admin → Kho ROM**, chọn bản build, nhập ghi chú và bấm
+   **Phát hành OTA**. Xác nhận đúng máy, kênh và mã build. Khi trạng thái
+   chuyển sang **Đã phát hành OTA**, máy cùng kênh có thể nhận thông báo.
+   **Đăng lên web** và **Gỡ khỏi web** chỉ thay đổi danh sách tải trên web.
+   Nếu cần chạy thủ công, mở [Phát hành OTA](https://github.com/trkai/bugosrom-releases/actions/workflows/publish-ota.yml)
+   trên `main`, nhập mã bản nháp và ghi chú, để trống trường `target`.
 3. Máy có trình cập nhật mới và đã kích hoạt sẽ kiểm tra khoảng 6 giờ một lần
    khi có mạng. Có thể chọn **Kiểm tra cập nhật** để kiểm tra ngay. Máy cũ
    cần cài bản có trình cập nhật mới bằng ZIP trước.
+4. Nhấn thông báo để xem phiên bản, dung lượng ZIP và ghi chú. Nút **Tải xuống**
+   mở trang GoFile trong trình duyệt. Tải xong, quay lại trình cập nhật, nhấn
+   **Chọn gói ZIP trên máy** và chọn ZIP OTA để xác minh trước khi cài đặt.
 
 Workflow chỉ nhận bản nháp tạo bởi quy trình này. Mỗi máy và kênh có một tệp
 `ota/<channel>/<codename>/latest.json` đã ký. Mã build phải tăng. Nếu GitHub
-đã công bố tài sản nhưng chưa ghi được tệp, hãy chạy lại cùng mã bản nháp.
+đã công bố bản phát hành nhưng chưa ghi được tệp, hãy chạy lại cùng mã bản nháp.
 Không bấm Publish release trực tiếp trong Releases vì thao tác đó không cập nhật
-tệp cho điện thoại. Các phần `payload.N` dùng cho ứng dụng. Để cài thủ công,
-dùng ZIP OTA trên GoFile. Có thể xóa bản nháp chưa dùng trong Releases.
+tệp cho điện thoại. Kiểm tra liên kết GoFile trong Summary trước khi phát hành.
+Bản nháp cũ thiếu liên kết GoFile cần được tạo lại bằng **Build BugOS**.
+Có thể xóa bản nháp chưa dùng trong Releases.
 
 ## Repository Secrets
 
