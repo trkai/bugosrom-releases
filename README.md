@@ -44,6 +44,18 @@ forwarded as progress labels. Failures report the exit code only.
    mở trang GoFile trong trình duyệt. Tải xong, quay lại trình cập nhật, nhấn
    **Chọn gói ZIP trên máy** và chọn ZIP OTA để xác minh trước khi cài đặt.
 
+### Thu hồi OTA
+
+Mở **BugOS Admin → Kho ROM**, chọn bản đang phát hành, nhấn **Thu hồi OTA**
+và xác nhận mã build cùng kênh. Chờ trạng thái **Đã thu hồi OTA**. Máy gỡ
+thông báo khi kiểm tra thành công sau khi dữ liệu mới đã cập nhật. Thao tác này
+giữ nguyên ZIP trên GoFile, danh sách tải trên web và các bản đã cài.
+Bạn có thể **Phát hành lại OTA** nếu chưa có bản mới hơn trong cùng kênh.
+GitHub giữ mã phiên bản đã thu hồi trong `withdrawn.json` có chữ ký để
+ngăn phát hành nhầm bản cũ hơn.
+
+### Lưu ý
+
 Workflow chỉ nhận bản nháp tạo bởi quy trình này. Mỗi máy và kênh có một tệp
 `ota/<channel>/<codename>/latest.json` đã ký. Mã build phải tăng. Nếu GitHub
 đã công bố bản phát hành nhưng chưa ghi được tệp, hãy chạy lại cùng mã bản nháp.
