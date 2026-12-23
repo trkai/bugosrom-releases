@@ -15,7 +15,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -182,12 +182,13 @@ jobs:
           bash .github/scripts/upload-gofile.sh "$ROM_HYBRID_PATH" DOWNLOAD_LINK_HYBRID
           bash .github/scripts/upload-gofile.sh "$ROM_OTA_PATH" DOWNLOAD_LINK_OTA
 
-      - name: Prepare signed OTA announcement with GoFile link
+      - name: Register signed OTA in BugOS Admin
+        id: register_ota
         working-directory: src
         timeout-minutes: 15
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 bin/ota/online.py stage
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 bin/ota/online.py register
 
       - name: Notify build success
         if: success()
@@ -200,8 +201,7 @@ jobs:
           SIZE=$(stat -c%s "$ROM_HYBRID_PATH")
           jq -n --arg rom "$INPUT_URL" --arg link "$DOWNLOAD_LINK_HYBRID" --arg run "$RUN_URL" \
             --arg name "$ROM_DEVICE_NAME" --arg device "$ROM_DEVICE" --arg ota "$DOWNLOAD_LINK_OTA" --arg build "$ROM_SEQUENCE" --argjson size "$SIZE" \
-            --arg draft "$OTA_DRAFT_ID" --arg channel "$OTA_CHANNEL" --arg version "$OTA_VERSION" \
-            '{event:"success", ota_draft_id:$draft, ota_channel:$channel, ota_version:$version, rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size,
+            '{event:"success", rom_url:$rom, download_url:$link, run_url:$run, size_bytes:$size,
               device_name:$name, codename:$device, build_sequence:$build, hybrid_download_url:$link, ota_download_url:$ota}' \
             | curl -fsS -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
@@ -211,13 +211,18 @@ jobs:
         if: failure()
         continue-on-error: true
         env:
+          REGISTER_OUTCOME: ${{ steps.register_ota.outcome }}
           INPUT_URL: ${{ inputs.rom_url }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          jq -n --arg rom "$INPUT_URL" --arg run "$RUN_URL" \
-            '{event:"failure", rom_url:$rom, run_url:$run,
-              log:"Build failed. Private source diagnostics were not published."}' \
+          LOG="Build failed. Private source diagnostics were not published."
+          if [[ "$REGISTER_OUTCOME" == failure ]]; then
+            LOG=$(printf 'Đã build và tải lên GoFile. Chưa xác nhận lưu OTA vào BugOS Admin.\nHybrid: %s\nOTA: %s' \
+              "$DOWNLOAD_LINK_HYBRID" "$DOWNLOAD_LINK_OTA")
+          fi
+          jq -n --arg rom "$INPUT_URL" --arg run "$RUN_URL" --arg log "$LOG" \
+            '{event:"failure", rom_url:$rom, run_url:$run, log:$log}' \
             | curl -fsS -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" --data-binary @-

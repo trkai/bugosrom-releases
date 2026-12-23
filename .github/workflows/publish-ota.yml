@@ -1,5 +1,5 @@
 name: Phát hành OTA
-run-name: ${{ inputs.operation == 'withdraw' && 'Thu hồi OTA' || 'Phát hành OTA' }} · ${{ inputs.draft_id }}
+run-name: ${{ inputs.operation == 'withdraw' && 'Thu hồi OTA' || 'Phát hành OTA' }} · ${{ inputs.request_id }}
 
 on:
   workflow_dispatch:
@@ -9,18 +9,9 @@ on:
         type: choice
         options: [publish, withdraw]
         default: publish
-      draft_id:
-        description: 'Mã bản nháp trong Summary của Build BugOS'
+      request_id:
+        description: 'Mã yêu cầu đang chờ từ BugOS Admin'
         required: true
-        type: string
-      notes:
-        description: 'Nội dung cập nhật hiển thị trên điện thoại'
-        required: false
-        type: string
-
-      target:
-        description: 'Thông tin do BugOS Admin gửi (để trống khi chạy thủ công)'
-        required: false
         type: string
 
 permissions:
@@ -32,6 +23,10 @@ concurrency:
 
 jobs:
   publish:
+    env:
+      WORKER_URL: https://bugos-activation.tranquangkhai23102006.workers.dev
+      OPERATION: ${{ inputs.operation }}
+      OTA_REQUEST_ID: ${{ inputs.request_id }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -49,27 +44,19 @@ jobs:
       - name: Kiểm tra và cập nhật trạng thái OTA
         env:
           GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation || 'publish' }}
-          DRAFT_ID: ${{ inputs.draft_id }}
-          OTA_TARGET: ${{ inputs.target }}
-          NOTES: ${{ inputs.notes }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           BUGOS_OTA_PRIVATE_KEY: ${{ secrets.BUGOS_OTA_PRIVATE_KEY }}
           BUGOS_OTA_CERTIFICATE: ${{ secrets.BUGOS_OTA_CERTIFICATE }}
         run: /usr/bin/python3 bin/ota/online.py "$OPERATION"
 
       - name: Đồng bộ trạng thái với BugOS Admin
         if: always()
-        continue-on-error: true
         env:
-          OPERATION: ${{ inputs.operation || 'publish' }}
-          DRAFT_ID: ${{ inputs.draft_id }}
-          OTA_TARGET: ${{ inputs.target }}
           RESULT: ${{ job.status }}
-          WORKER_URL: https://bugos-activation.tranquangkhai23102006.workers.dev
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          jq -n --arg operation "$OPERATION" --arg run "$GITHUB_RUN_ID" --arg id "$DRAFT_ID" --arg target "$OTA_TARGET" --arg result "$RESULT" \
-            '{event:"ota_result", operation:$operation, run_id:$run, draft_id:$id, result:$result, request_id:((try ($target|fromjson|.request_id)) // "")}' \
+          jq -n --arg operation "$OPERATION" --arg id "$OTA_REQUEST_ID" --arg result "$RESULT" \
+            '{event:"ota_result", operation:$operation, request_id:$id, result:$result}' \
             | curl -fsS --retry 3 --max-time 20 -X POST "$WORKER_URL/notify" \
                 -H "authorization: Bearer $TELEGRAM_BOT_TOKEN" \
                 -H "content-type: application/json" --data-binary @-
