@@ -15,10 +15,11 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -180,6 +181,13 @@ jobs:
         run: |
           bash .github/scripts/upload-gofile.sh "$ROM_HYBRID_PATH" DOWNLOAD_LINK_HYBRID
           bash .github/scripts/upload-gofile.sh "$ROM_OTA_PATH" DOWNLOAD_LINK_OTA
+
+      - name: Prepare OTA draft for manual publication
+        working-directory: src
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 bin/ota/online.py stage
 
       - name: Notify build success
         if: success()
