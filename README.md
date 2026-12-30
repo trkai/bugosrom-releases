@@ -3,7 +3,10 @@
 This repository contains public build orchestration only. The ROM source stays
 in private `trkai/bugosrom`, checked out into `src` on a temporary runner without
 persisting checkout credentials. Run **Build BugOS** with `rom_url`; the existing
-optional `job_id` input is preserved.
+optional `job_id` input is preserved. Select `source_branch` in BugOS Admin or
+the manual workflow to build the private `test` (default) or `main` source.
+The workflow itself runs on `main`. The separate OTA publication workflow
+continues to use `main`.
 
 Targets: Android 17 China full stock OTA ZIPs, Virtual A/B, EROFS.
 Codename, partition groups and capacities are read from the stock ROM.

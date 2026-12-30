@@ -1,5 +1,5 @@
 name: Build BugOS
-run-name: Build BugOS ${{ inputs.job_id }}
+run-name: Build BugOS [${{ inputs.source_branch }}] ${{ inputs.job_id }}
 
 # Public orchestration only; no pull_request trigger with source access.
 on:
@@ -9,6 +9,14 @@ on:
         description: Stock device Android 17 China full OTA ZIP URL
         required: true
         type: string
+      source_branch:
+        description: BugOS ROM source branch
+        type: choice
+        required: false
+        default: test
+        options:
+          - test
+          - main
       job_id:
         description: Internal build job id
         required: false
@@ -19,7 +27,7 @@ permissions:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.source_branch == 'test' || inputs.source_branch == 'main' || inputs.source_branch == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -50,7 +58,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: trkai/bugosrom
-          ref: test
+          ref: ${{ inputs.source_branch == 'main' && 'refs/heads/main' || 'refs/heads/test' }}
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           path: src
           fetch-depth: 1
