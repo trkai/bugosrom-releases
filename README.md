@@ -10,12 +10,17 @@ continues to use `main`.
 
 Targets: Android 17 China full stock OTA ZIPs, Virtual A/B, EROFS.
 Codename, partition groups and capacities are read from the stock ROM.
-The workflow downloads the base once and calls `build-ota.sh … full`, producing
-Hybrid and OTA ZIPs with the same release/sequence. Both checksums are verified
-before both ZIPs are uploaded directly to GoFile. There are no GitHub Actions
+Select `build_mode` in BugOS Admin or the manual workflow on either branch.
+
+- **Hybrid + OTA** (`full`, default) produces two ZIPs with the same release and sequence.
+- **Chỉ Hybrid** (`hybrid`) produces only the flashable ZIP. It keeps future update
+  support and skips payload generation, OTA upload and OTA registration.
+
+The workflow downloads the base once and verifies the selected ZIPs and
+their checksums before uploading them directly to GoFile. There are no GitHub Actions
 artifact uploads or Google Drive intermediate uploads.
 
-BugOS Admin stores signed build metadata and both GoFile links. Building a ROM
+BugOS Admin saves the Hybrid link as a draft, with signed OTA metadata and the OTA link for full builds. Building a ROM
 uses read-only repository access. Only an approved action updates the OTA feed.
 Source, signing files
 and the detailed build log are not uploaded. The detailed build log is kept in
@@ -32,7 +37,7 @@ forwarded as progress labels. Failures report the exit code only.
 
 ## Phát hành OTA
 
-1. Chạy **Build BugOS** trên `main`. Sau khi tải hai ZIP lên GoFile, workflow
+1. Chạy **Build BugOS** trên `main` với **Hybrid + OTA**. Sau khi tải hai ZIP lên GoFile, workflow
    ký thông tin OTA và lưu vào **Kho ROM**. Điện thoại chưa nhận thông báo.
    Kiểm tra bản build trên máy thử trước khi phát hành.
 2. Trong **BugOS Admin → Kho ROM**, chọn bản build, nhập ghi chú và bấm
